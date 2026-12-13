@@ -34,6 +34,8 @@
 // ------------------------------------------------------------------------------------------------
 
 #include <iostream>
+#include <memory>
+#include <sstream>
 // #include <sys/stat.h>
 // #include <math.h>
 
@@ -47,6 +49,7 @@ using namespace WinErrHandlers;
 #include "fsutil.h"
 #include "ntfsutil.h"
 #include "dosslowfind.h"
+#include "elevate.h"
 
  
 #define _VERSION "v6.05.23"
@@ -240,7 +243,57 @@ void AddFileFilter(const wchar_t* argv, NtfsUtil::ReportCfg& reportCfg, bool mat
 }
 
 // ------------------------------------------------------------------------------------------------
+// Capture a stream while options are parsed. If we then relaunch elevated, the captured text is
+// discarded (the elevated copy re-parses and reports it); otherwise it is emitted on destruction.
+struct DeferredStream
+{
+    std::wostream&      os;
+    std::wostringstream buf;
+    std::wstreambuf*    orig;
+    bool                discard = false;
+
+    explicit DeferredStream(std::wostream& s) : os(s), orig(s.rdbuf(buf.rdbuf())) {}
+    ~DeferredStream()
+    {
+        os.rdbuf(orig);
+        if (!discard)
+            os << buf.str();
+    }
+};
+
+// ------------------------------------------------------------------------------------------------
+// True if no other process (such as a shell) shares our console, meaning Windows created the
+// console just for us and will close it the moment we exit (Explorer double-click, or a forced
+// "Run as administrator" compatibility setting).
+static bool OwnsConsole()
+{
+    DWORD pids[2];
+    return GetConsoleProcessList(pids, 2) == 1;
+}
+
+static int RunMain(int argc, const wchar_t* argv[]);
+
+// ------------------------------------------------------------------------------------------------
 int wmain(int argc, const wchar_t* argv[])
+{
+    // If launched as the elevated relay child, route output back to the parent's terminal.
+    std::vector<const wchar_t*> relayArgs;
+    if (!Elevate::InitRelayChild(argc, argv, relayArgs))
+        return ERROR_PIPE_NOT_CONNECTED;
+
+    bool pauseAtExit = !Elevate::IsRelayChild() && OwnsConsole();
+    int result = RunMain(argc, argv);
+
+    if (pauseAtExit)
+    {
+        std::wcout << L"\nPress Enter to close..." << std::flush;
+        std::wcin.get();
+    }
+    return result;
+}
+
+// ------------------------------------------------------------------------------------------------
+static int RunMain(int argc, const wchar_t* argv[])
 {
     const wchar_t* path = L"c:\\";
     NtfsUtil::ReportCfg reportCfg;
@@ -257,7 +310,8 @@ int wmain(int argc, const wchar_t* argv[])
     WinErrHandlers::InitUnhandledExceptionFilter();
     
     GetOpts<wchar_t> getOpts(argc, argv, L"!#A:DIQSTVXvd:f:s:t:z?");
- 
+    std::unique_ptr<DeferredStream> deferredErr(new DeferredStream(std::wcerr));
+
     while (getOpts.GetOpt())
     {
         switch (getOpts.Opt())
@@ -393,6 +447,16 @@ int wmain(int argc, const wchar_t* argv[])
             return 0;
         }
     }
+
+    // Reading the MFT needs admin rights; relaunch elevated and relay output to this terminal.
+    // Directory iteration (-z) uses normal file APIs and does not need elevation.
+    if (!doDirIterating && !Elevate::IsElevated() && !Elevate::IsRelayChild())
+    {
+        deferredErr->discard = true;
+        deferredErr.reset();
+        return Elevate::RunElevatedWithRelay();
+    }
+    deferredErr.reset();
 
     int error = 0;
     if (getOpts.NextIdx() < argc)
