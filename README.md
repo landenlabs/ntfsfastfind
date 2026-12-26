@@ -1,4 +1,4 @@
-NTFSFastFind <!--version-->v6.05.23 - <!--date-->May 23 2026
+NTFSFastFind <!--version-->v6.12.26 - <!--date-->Dec 26 2026
 ### Windows NTFS Fast File Find
 
 
@@ -30,7 +30,7 @@ If you use the -z switch, it will iterate across the directories rather then usi
 
 ### Help Banner:
 <pre>
-NTFS Fast File Find  <!--version-->v6.05.23 -<!--date-->May 23 2026
+NTFS Fast File Find  <!--version-->v6.12.26 -<!--date-->Dec 26 2026
 By: Dennis Lang
 https://landenlabs.com
 
@@ -182,7 +182,8 @@ In that case it ends with `Press Enter to close...` so you can read the output.
 
 > **Note:** a compatibility setting (Properties → Compatibility → *Run this program as an administrator*,
 > stored as `RUNASADMIN` under `HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers`)
-> overrides the manifest and bypasses the relay entirely. Leave it off.
+> overrides the manifest and bypasses the relay entirely. Leave it off. If the setting (per-user, or all users
+> under `HKLM`) sends the output to a separate window, the program prints a warning there before it pauses.
 
 Source: [`NTFSfastFind/Support/Elevate.cpp`](NTFSfastFind/Support/Elevate.cpp)
 

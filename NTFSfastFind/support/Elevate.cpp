@@ -348,6 +348,38 @@ bool Elevate::IsElevated()
 }
 
 // ------------------------------------------------------------------------------------------------
+bool Elevate::IsRunAsAdminForced()
+{
+    std::vector<wchar_t> exePath(32768);
+    DWORD len = GetModuleFileNameW(NULL, exePath.data(), (DWORD)exePath.size());
+    if (len == 0 || len >= exePath.size())
+        return false;
+
+    // Each value is named by exe path; its data is a list of layers, ex "~ RUNASADMIN WIN7RTM".
+    const HKEY roots[] = { HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE };
+    for (HKEY root : roots)
+    {
+        HKEY hKey = NULL;
+        // Use the 64-bit view so the Win32 build also sees the "all users" setting.
+        if (RegOpenKeyExW(root, L"Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers",
+                0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &hKey) != ERROR_SUCCESS)
+            continue;
+
+        wchar_t layers[1024] = {};
+        DWORD size = sizeof(layers);
+        LSTATUS status = RegGetValueW(hKey, NULL, exePath.data(), RRF_RT_REG_SZ, NULL, layers, &size);
+        RegCloseKey(hKey);
+        if (status == ERROR_SUCCESS)
+        {
+            _wcsupr_s(layers);
+            if (wcsstr(layers, L"RUNASADMIN") != NULL)
+                return true;
+        }
+    }
+    return false;
+}
+
+// ------------------------------------------------------------------------------------------------
 bool Elevate::IsRelayChild()
 {
     return sIsRelayChild;

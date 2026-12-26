@@ -40,6 +40,10 @@ namespace Elevate
     // True if the current process token is elevated (or UAC is off and user is admin).
     bool IsElevated();
 
+    // True if a "Run this program as an administrator" compatibility setting exists for this
+    // exe (per-user or all users). It overrides the manifest and bypasses the output relay.
+    bool IsRunAsAdminForced();
+
     // Call first thing in wmain. If this process is the elevated relay child, it connects
     // stdout/stderr to the parent's pipes, restores the working directory and strips the
     // hidden relay arguments from argc/argv. Returns false if relay setup failed (exit).

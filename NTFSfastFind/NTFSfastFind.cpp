@@ -52,7 +52,7 @@ using namespace WinErrHandlers;
 #include "elevate.h"
 
  
-#define _VERSION "v6.05.23"
+#define _VERSION "v6.12.26"
 
 char sUsage[] =
     "\n"
@@ -286,6 +286,17 @@ int wmain(int argc, const wchar_t* argv[])
 
     if (pauseAtExit)
     {
+        // Printed last so it isn't scrolled away by the results.
+        if (Elevate::IsElevated() && Elevate::IsRunAsAdminForced())
+        {
+            std::wcout << std::flush;
+            std::wcerr
+                << L"\nWarning: Windows is set to always run this program as administrator, which\n"
+                << L"  forces the output into this separate window. To see it in your own terminal,\n"
+                << L"  right-click NTFSfastFind.exe, Properties, Compatibility, and clear\n"
+                << L"  \"Run this program as an administrator\"\n"
+                << L"  (also check \"Change settings for all users\").\n" << std::flush;
+        }
         std::wcout << L"\nPress Enter to close..." << std::flush;
         std::wcin.get();
     }
