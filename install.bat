@@ -2,12 +2,12 @@
 
 set prog=NTFSfastFind
  
-
 set dstdir=%bindir%
 if not exist "%dstdir%" (
  if exist c:\opt\bin  set dstdir=c:\opt\bin
  if exist d:\opt\bin  set dstdir=d:\opt\bin
 )
+
 echo "msbuild=%msbuild%"
 if not exist "%msbuild%" (
 echo Fall back msbuild not found at "%msbuild%"
@@ -15,7 +15,8 @@ set msbuild=F:\opt\VisualStudio\2022\Preview\MSBuild\Current\Bin\MSBuild.exe
 )
 
 @echo Clean %proj% 
-rmdir /s x64 2> nul
+rmdir /s /q x64 2>nul
+rmdir /s /q %prog%\x64 2>nul
 
 @echo.
 @echo Build release target
